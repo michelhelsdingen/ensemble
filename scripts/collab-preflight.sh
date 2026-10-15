@@ -17,6 +17,7 @@
 #   6 — grok CLI broken (auth or binary issue)
 #   7 - health hook reports unavailable requested agents or no healthy replacement
 #   8 - service runtime cannot spawn agents safely
+#   9 - agent wacht op een vertrouwensbeslissing over een hook
 #
 # Each failure prints exactly what's wrong + the fix command.
 
@@ -588,6 +589,30 @@ else
   else
     warn "Claude auth-probe inconclusive (probe output: ${CLAUDE_PROBE:0:120})"
     CLAUDE_DEAD=1
+  fi
+fi
+
+# A startup smoke test checks the actual pane before a team is created. A hook
+# review is a user trust decision and must never be confirmed automatically.
+if [ -f "$SCRIPT_DIR/agent-smoketest.ts" ] && [ -f "$SCRIPT_DIR/../node_modules/tsx/dist/loader.mjs" ] && command -v node > /dev/null 2>&1; then
+  IFS=',' read -r -a SMOKE_KEYS <<< "$REQUESTED_AGENTS"
+  SMOKE_JSON=$(NODE_NO_WARNINGS=1 node --import "$SCRIPT_DIR/../node_modules/tsx/dist/loader.mjs" \
+    "$SCRIPT_DIR/agent-smoketest.ts" "${SMOKE_KEYS[@]}" --timeout 5 2>/dev/null)
+  BLOCKED_DETAILS=$(SMOKE_JSON="$SMOKE_JSON" python3 - <<'PY'
+import json, os
+try:
+    results = json.loads(os.environ['SMOKE_JSON'])
+except (KeyError, ValueError):
+    results = {}
+for agent, result in results.items():
+    if result.get('status') == 'blocked':
+        gate = result.get('blockingGate') or {}
+        print(f"{agent}: {gate.get('name', 'onbekend')}\n{gate.get('excerpt', '')}")
+PY
+)
+  if [ -n "$BLOCKED_DETAILS" ]; then
+    fail 9 "Agent geblokkeerd door een vertrouwensdialoog: $BLOCKED_DETAILS
+     Dit is een vertrouwensbeslissing die je zelf moet nemen. Start de genoemde agent in een terminal en beantwoord de dialoog. Voor codex: start 'codex' in een terminal."
   fi
 fi
 

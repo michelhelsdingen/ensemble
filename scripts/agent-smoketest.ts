@@ -4,7 +4,8 @@ import os from 'os'
 import path from 'path'
 import { promisify } from 'util'
 import { buildAgentStartupCommand, loadAgentsConfig } from '../lib/agent-config'
-import { confirmLiveGate, detectLiveGate, isShellCommand } from '../lib/startup-gates'
+import { confirmLiveGate, detectBlockingGate, detectLiveGate, isShellCommand } from '../lib/startup-gates'
+import type { BlockingGate } from '../lib/startup-gates'
 
 const MENU_LINE = /^[\s│]*[❯›>●○]\s*(\d+\.\s*)?(Yes|No)\b/
 import type { AgentProgram } from '../types/agent-program'
@@ -12,8 +13,8 @@ import type { AgentProgram } from '../types/agent-program'
 const execFileAsync = promisify(execFile)
 const pollMs = 100
 
-type Status = 'ok' | 'missing' | 'no-ready-marker' | 'crashed'
-interface Result { status: Status; seconds: number; gates: string[]; version?: string; detail?: string }
+type Status = 'ok' | 'missing' | 'no-ready-marker' | 'crashed' | 'blocked'
+interface Result { status: Status; seconds: number; gates: string[]; version?: string; detail?: string; blockingGate?: BlockingGate }
 
 async function tmux(socket: string, ...args: string[]): Promise<string> {
   const { stdout } = await execFileAsync('tmux', ['-S', socket, ...args], { encoding: 'utf8', timeout: 3000 })
@@ -73,6 +74,8 @@ async function probe(key: string, agent: AgentProgram, timeoutSeconds: number): 
     const deadline = started + timeoutSeconds * 1000
     while (Date.now() < deadline) {
       screen = await tmux(socket, 'capture-pane', '-p', '-t', session)
+      const blockingGate = detectBlockingGate(screen)
+      if (blockingGate) return { ...result('blocked'), blockingGate }
       if (new RegExp(`(?:^|\\n)${end}:\\d+(?:\\r?\\n|$)`).test(screen)) return result('crashed', lastLines(screen))
       const foreground = (await tmux(socket, 'display-message', '-p', '-t', session, '#{pane_current_command}')).trim()
       if (isShellCommand(foreground)) {

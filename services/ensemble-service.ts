@@ -19,7 +19,7 @@ import {
 } from '../lib/agent-spawner'
 import { isSelf, getHostById, getSelfHostId } from '../lib/hosts-config'
 import { getRuntime } from '../lib/agent-runtime'
-import { confirmLiveGate, detectLiveGate, isShellCommand } from '../lib/startup-gates'
+import { confirmLiveGate, detectBlockingGate, detectLiveGate, isShellCommand } from '../lib/startup-gates'
 import { resolveAgentProgram, resolveAgentProgramDetailed, availableAgentKeys } from '../lib/agent-config'
 import { exportObservation, checkMemoryEndpoint, type MemoryExportResult } from '../lib/memory-export'
 import { AgentWatchdog } from '../lib/agent-watchdog'
@@ -759,6 +759,7 @@ async function waitForReady(
   const readyMarker = agentConfig.readyMarker
   let lastGateName = ''
   let lastGateHandledAt = 0
+  let blockingError: Error | undefined
   while (Date.now() - start < maxWait) {
     try {
       if (hostId && !isSelf(hostId)) {
@@ -783,6 +784,12 @@ async function waitForReady(
           continue
         }
         const output = await runtime.capturePane(sessionName, 50)
+        const blockingGate = detectBlockingGate(output)
+        if (blockingGate) {
+          blockingError = new Error(`${sessionName} did not start: blocked by ${blockingGate.name}: ${blockingGate.excerpt}`)
+          console.error(`[Ensemble] ${blockingError.message}`)
+          throw blockingError
+        }
         const gate = detectLiveGate(output)
         if (gate) {
           const now = Date.now()
@@ -800,7 +807,10 @@ async function waitForReady(
           return true
         }
       }
-    } catch { /* not ready yet */ }
+    } catch (error) {
+      if (error === blockingError) throw error
+      /* not ready yet */
+    }
     await new Promise(r => setTimeout(r, 1000))
   }
   console.error(`[Ensemble] ${sessionName} did not become ready within ${maxWait / 1000}s`)

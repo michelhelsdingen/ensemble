@@ -140,6 +140,7 @@ active, because team state lives in the service's memory: disband that team firs
 | 6 | Grok CLI broken |
 | 7 | Health hook reports a selected agent down or limited, with no permitted healthy fallback |
 | 8 | Service runtime cannot spawn agents: it runs a deleted binary or cannot read the repo |
+| 9 | Agent startup is blocked by a hook trust review. The error shows the agent, gate and dialog; start that agent in a terminal and decide yourself. For Codex, run `codex`. |
 
 ---
 
