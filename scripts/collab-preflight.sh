@@ -226,7 +226,7 @@ else
 fi
 fi
 
-# --- 2b. Service runtime (verschaald binary) ---
+# ─── 2b. Service runtime (verschaald binary, regressie van 2026-10-15) ───
 runtime_health() {
   curl -sf "$API/api/v1/health" 2>/dev/null | python3 -c '
 import json, sys
