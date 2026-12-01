@@ -165,7 +165,7 @@ curl -X POST http://localhost:23000/api/ensemble/teams \
   }'
 ```
 
-> **Antigravity CLI (`agy`):** Starts with `--dangerously-skip-permissions` and receives prompts through `sendKeys`. Ensemble unsets `GEMINI_API_KEY` and `GOOGLE_API_KEY` after all environment exports so agy uses subscription authentication rather than paid API tokens. In an untrusted directory, the existing startup gate confirms the preselected "Yes, I trust this folder" option. Gemini CLI configuration remains available for existing setups.
+> **Antigravity CLI (`agy`):** Starts with `--dangerously-skip-permissions --model gemini-4-neon-high` and receives prompts through `sendKeys`. Ensemble unsets `GEMINI_API_KEY` and `GOOGLE_API_KEY` after all environment exports so agy uses subscription authentication rather than paid API tokens. In an untrusted directory, the existing startup gate confirms the preselected "Yes, I trust this folder" option. Gemini CLI configuration remains available for existing setups.
 
 ## How It Works
 

@@ -20,7 +20,7 @@
   "agy": {
     "name": "agy",
     "command": "agy",
-    "flags": ["--dangerously-skip-permissions"],
+    "flags": ["--dangerously-skip-permissions", "--model", "gemini-4-neon-high"],
     "readyMarker": "? for shortcuts",
     "inputMethod": "sendKeys",
     "color": "red",
